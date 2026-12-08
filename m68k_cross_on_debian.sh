@@ -1,4 +1,6 @@
 #!/bin/bash
+cd "$(dirname "$(realpath "$0")")" || exit 1
+
 CONFIGURE="n"
 CONFIG_FILE="ct-ng-m68k-config.txt"
 
@@ -44,44 +46,40 @@ prepare()
     # needed
     # INFO  :: Master packages: android-ndk autoconf automake avr-libc binutils bison cloog dtc duma elf2flt expat gcc gdb gettext glibc glibc-ports gmp gnuprumcu isl libelf libiconv libtool linux ltrace m4 make mingw-w64 moxiebox mpc mpfr musl ncurses newlib-nano newlib picolibc strace uClibc zlib
 
-    tools=("autoconf" "automake" "flex" "texinfo" "help2man" "unzip" "bzip2" "make" "help2man" "patch" )
-    libs=("libncurses-dev" "libstdc++" "python-devel")
-    apt_packages=("xz-utils" "libtool-bin")
-    dnf_packages=("libtool" "ncurses")
+    tools=("autoconf" "automake" "flex" "bison" "gawk" "texinfo" "help2man" "unzip" "bzip2" "make" "patch" "git" "wget" "rsync")
+    apt_libs=("libncurses-dev" "python3-dev")
+    dnf_libs=("ncurses-devel" "python3-devel")
+    apt_packages=("gcc" "g++" "xz-utils" "libtool-bin")
+    dnf_packages=("gcc" "gcc-c++" "xz" "libtool")
 
-    if [ $(get_packager_used) = "dnf" ]; then 
-        packages=(${tools[@]} ${dnf_packages[@]})
-
-    elif [ $(get_packager_used) = "apt-get" ]; then  
-        packages=(${tools[@]} ${apt_packages[@]})
+    PKG_MANAGER=$(get_packager_used)
+    if [ "$PKG_MANAGER" = "dnf" ]; then
+        packages=("${tools[@]}" "${dnf_libs[@]}" "${dnf_packages[@]}")
+    elif [ "$PKG_MANAGER" = "apt-get" ]; then
+        packages=("${tools[@]}" "${apt_libs[@]}" "${apt_packages[@]}")
+    else
+        echo "No supported package manager (apt-get or dnf) found" >&2
+        exit 1
     fi
-
-    echo ${arr[@]}
-    #exit
 
     for i in "${packages[@]}"
     do
-        echo $i
-        need_package $i
+        need_package "$i"
     done
-
-    #need_package libtool-bin
-    #need_package gawk
-    #need_package ncurses
 }
 
 build_crosstool()
 {
     prepare
     rm -rf ${CROSSTOOL_BUILD_DIR}
-    git clone https://github.com/crosstool-ng/crosstool-ng ${CROSSTOOL_BUILD_DIR}
+    git clone https://github.com/crosstool-ng/crosstool-ng ${CROSSTOOL_BUILD_DIR} || exit 1
 
-    cd ${CROSSTOOL_BUILD_DIR}
-    ./bootstrap
-    ./configure --prefix=${CROSSTOOL_DIR}
+    cd ${CROSSTOOL_BUILD_DIR} || exit 1
+    ./bootstrap || exit 1
+    ./configure --prefix=${CROSSTOOL_DIR} || exit 1
 
-    make
-    make install
+    make || exit 1
+    make install || exit 1
 
     cd ..
     rm -rf ${CROSSTOOL_BUILD_DIR}
@@ -92,9 +90,9 @@ build_cross()
     rm -rf ${CROSSCHAIN_BUILD_DIR}
     mkdir ${CROSSCHAIN_BUILD_DIR}
     cp ct-ng-m68k-config.txt ${CROSSCHAIN_BUILD_DIR}/.config
-    cd ${CROSSCHAIN_BUILD_DIR}
+    cd ${CROSSCHAIN_BUILD_DIR} || exit 1
 
-    ${CROSSTOOL_DIR}/bin/ct-ng upgradeconfig
+    ${CROSSTOOL_DIR}/bin/ct-ng upgradeconfig || exit 1
 
     if [[ "$CONFIGURE" =~ ^([yY][eE][sS]|[yY])$ ]]
     then
@@ -105,9 +103,11 @@ build_cross()
         echo "using saved configuration"
     fi
 
-    ${CROSSTOOL_DIR}/bin/ct-ng build
+    # crosstool-ng refuses to build with LD_LIBRARY_PATH set
+    unset LD_LIBRARY_PATH
+    ${CROSSTOOL_DIR}/bin/ct-ng build || exit 1
 }
 
 build_crosstool
 build_cross
-echo "export PATH=${CROSSTOOL_DIR}/bin:\$PATH"
+echo "export PATH=${HOME}/x-tools/m68k-unknown-elf/bin:${CROSSTOOL_DIR}/bin:\$PATH"
