@@ -1,0 +1,3 @@
+# the image build only needs the crosstool-NG config
+*
+!ct-ng-m68k-config.txt

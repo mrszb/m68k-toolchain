@@ -108,7 +108,32 @@ run
 
 `[vagrant@localhost ~]$ $CC -v`
 
-## Docker Cross
+## Docker (multi-stage, 64-bit Intel Linux)
+
+`Dockerfile` in the repository root builds the same toolchain as the native script
+(`ct-ng-m68k-config.txt`) for linux/amd64:
+
+- stage `crosstool-ng`: Debian trixie with the build dependencies and crosstool-NG `f2fa51d`
+- stage `build`: `ct-ng build` into `/home/x-tools/m68k-elf`; downloaded sources are kept in a build cache
+- final image: `debian:trixie-slim` + `make` + the toolchain (about 280 MB); `CC`, `CXX` and `PATH` point at `m68k-elf-*`
+
+build (about 15 minutes):
+
+`docker build -t m68kcross .`
+
+use, compiling the current directory:
+
+`docker run -it --rm -v "$PWD":/src m68kcross`
+
+`docker run --rm -v "$PWD":/src m68kcross make`
+
+The container runs as root, so files it creates in `/src` are owned by root;
+add `--user "$(id -u):$(id -g)"` to keep your own ownership.
+
+If `docker build` fails with `stat ~/.docker/buildx/instances: permission denied`,
+the buildx folder is owned by root: `sudo chown -R "$USER" ~/.docker/buildx`
+
+## Docker Cross (old, virt/)
 Docker on Windows using Vagrant and accessible via Ubuntu on Windows (WSL)
 [GitHub vagrant-wsl-docker](https://github.com/haxorof/vagrant-wsl-docker)
 
