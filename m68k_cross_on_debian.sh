@@ -106,8 +106,26 @@ build_cross()
     # crosstool-ng refuses to build with LD_LIBRARY_PATH set
     unset LD_LIBRARY_PATH
     ${CROSSTOOL_DIR}/bin/ct-ng build || exit 1
+    cd ..
+}
+
+# ~/x-tools/m68k-elf -> ~/x-tools/m68k-elf-gcc-<version>-x64-linux
+link_toolchain()
+{
+    GCC_VERSION=$(sed -n 's/^CT_GCC_VERSION="\(.*\)"$/\1/p' ${CROSSCHAIN_BUILD_DIR}/.config)
+    TOOLCHAIN_NAME="m68k-elf-gcc-${GCC_VERSION}-x64-linux"
+    XTOOLS_DIR="${HOME}/x-tools"
+
+    if [ -z "$GCC_VERSION" ] || [ ! -d "${XTOOLS_DIR}/${TOOLCHAIN_NAME}" ]; then
+        echo "Toolchain directory ${XTOOLS_DIR}/${TOOLCHAIN_NAME} not found" >&2
+        exit 1
+    fi
+
+    ln -sfn "${TOOLCHAIN_NAME}" "${XTOOLS_DIR}/m68k-elf" || exit 1
+    echo "${XTOOLS_DIR}/m68k-elf -> ${TOOLCHAIN_NAME}"
 }
 
 build_crosstool
 build_cross
-echo "export PATH=${HOME}/x-tools/m68k-unknown-elf/bin:${CROSSTOOL_DIR}/bin:\$PATH"
+link_toolchain
+echo "export PATH=${HOME}/x-tools/m68k-elf/bin:\$PATH"

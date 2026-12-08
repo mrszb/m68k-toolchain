@@ -9,15 +9,18 @@ The script:
 - clones and builds [crosstool-NG](https://github.com/crosstool-ng/crosstool-ng) into `.crosstool/`
 - builds the toolchain from `ct-ng-m68k-config.txt` (GCC 13, binutils 2.41, newlib 4.3) in `.crosschainbuild/`
 
-The toolchain is installed in `~/x-tools/m68k-unknown-elf`:
+The toolchain (target `m68k-elf`, default CPU `cpu32`) is installed in
+`~/x-tools/m68k-elf-gcc-<gcc version>-x64-linux`, and the script points the
+symlink `~/x-tools/m68k-elf` at it:
 
-`export PATH=$HOME/x-tools/m68k-unknown-elf/bin:$PATH`
+`export PATH=$HOME/x-tools/m68k-elf/bin:$PATH`
 
-`m68k-unknown-elf-gcc --version`
+`m68k-elf-gcc --version`
 
 Notes:
 - the script unsets `LD_LIBRARY_PATH` for the build because crosstool-NG refuses to run with it set
 - crosstool-NG is cloned from master, so `ct-ng upgradeconfig` may move to a newer point release in the same GCC series (e.g. 13.2 -> 13.5)
+- the installed toolchain is read-only (`CT_PREFIX_DIR_RO`); use `chmod -R u+w` before deleting it by hand
 - create `~/src` to cache downloaded source tarballs between builds
 - the full build takes about 10 minutes on a 24-core machine
 
