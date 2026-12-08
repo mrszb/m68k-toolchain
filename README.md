@@ -105,6 +105,16 @@ use, compiling the current directory:
 
 `docker run --rm -v "$PWD":/src m68kcross make`
 
+quick test (PowerShell or bash): compile a small function from stdin and disassemble it
+
+```
+echo 'int add(int a, int b) { return a + b; }' | docker run --rm -i m68kcross sh -c "m68k-elf-gcc --version | head -1 && m68k-elf-gcc -O2 -x c -c - -o /tmp/t.o && m68k-elf-objdump -d /tmp/t.o"
+```
+
+expected: `m68k-elf-gcc (crosstool-NG ...) 16.2.0`, then the disassembly of `add`
+(`move.l 8(%sp),%d0`, `add.l 4(%sp),%d0`, `rts` or similar). This only compiles; linking a
+bare-metal program needs a linker script and startup code for the board.
+
 The container runs as root, so files it creates in `/src` are owned by root;
 add `--user "$(id -u):$(id -g)"` to keep your own ownership.
 
