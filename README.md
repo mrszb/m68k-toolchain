@@ -7,19 +7,19 @@
 The script:
 - installs the build dependencies with `apt-get` or `dnf` (uses `sudo` only for missing packages)
 - clones and builds [crosstool-NG](https://github.com/crosstool-ng/crosstool-ng) into `.crosstool/`
-- builds the toolchain from `ct-ng-m68k-config.txt` (GCC 13, binutils 2.41, newlib 4.3) in `.crosschainbuild/`
+- builds the toolchain from `ct-ng-m68k-config.txt` (GCC 16.2, binutils 2.47, newlib 4.6) in `.crosschainbuild/`
 
 ### Naming
 
 - target tuple: `m68k-elf` (vendor omitted), so the tools are `m68k-elf-gcc`, `m68k-elf-g++`, `m68k-elf-as`, `m68k-elf-ld`, `m68k-elf-objdump`, ...
 - default CPU: `cpu32` (`-mcpu=cpu32` is implied, other CPUs can still be chosen with `-mcpu=`)
-- install folder: `~/x-tools/m68k-elf-gcc-<gcc version>-x64-linux`, e.g. `~/x-tools/m68k-elf-gcc-13.5.0-x64-linux`
+- install folder: `~/x-tools/m68k-elf-gcc-<gcc version>-x64-linux`, e.g. `~/x-tools/m68k-elf-gcc-16.2.0-x64-linux`
 - symlink: `~/x-tools/m68k-elf` -> the folder above, updated by the script after each build
 
 ```
 ~/x-tools/
-├── m68k-elf -> m68k-elf-gcc-13.5.0-x64-linux
-└── m68k-elf-gcc-13.5.0-x64-linux/
+├── m68k-elf -> m68k-elf-gcc-16.2.0-x64-linux
+└── m68k-elf-gcc-16.2.0-x64-linux/
     └── bin/m68k-elf-gcc ...
 ```
 
@@ -50,6 +50,7 @@ which puts `unknown` back unless `CT_OMIT_TARGET_VENDOR=y` is set.
 Notes:
 - the script unsets `LD_LIBRARY_PATH` for the build because crosstool-NG refuses to run with it set
 - crosstool-NG is cloned from master, so `ct-ng upgradeconfig` may move to a newer point release in the same GCC series (e.g. 13.2 -> 13.5)
+- a new GCC version installs into its own folder; older folders stay until removed and the `m68k-elf` symlink moves to the new one
 - the installed toolchain is read-only (`CT_PREFIX_DIR_RO`); use `chmod -R u+w` before deleting it by hand
 - create `~/src` to cache downloaded source tarballs between builds
 - the full build takes about 10 minutes on a 24-core machine
