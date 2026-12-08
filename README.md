@@ -55,6 +55,37 @@ Notes:
 - create `~/src` to cache downloaded source tarballs between builds
 - the full build takes about 10 minutes on a 24-core machine
 
+### Known limitation: C99 math in C++ `std::`
+
+The build log contains about 125 `[ERROR]` lines like
+
+```
+[ERROR]    std.cc:3907:14: error: 'acoshf' has not been declared in 'std'
+...
+Cannot compile std module
+```
+
+They are not fatal and the build completes. Cause:
+
+1. on m68k `long double` is the 96-bit extended type, not the same as `double`
+2. newlib's `math.h` declares the C99 `long double` functions (`acoshl`, `exp2l`, `roundl`, `fmal`, ...)
+   only when `long double` equals `double` (`_LDBL_EQ_DBL`) or on a few listed platforms; m68k is not one of them
+3. libstdc++ configure checks "ISO C99 function support for C++11 in `<math.h>`" as one all-or-nothing test;
+   the missing `l` functions fail it, so the whole feature is disabled
+4. libstdc++ then does not export any of the C99 math functions into `std::`, including the `float` and `double`
+   ones that newlib does have
+5. GCC 16 tries to precompile the C++23 `import std` module, which references all of them, fails,
+   prints `Cannot compile std module` and continues
+
+| | works? |
+|---|---|
+| C code with `<math.h>` (`roundf`, `fma`, ...) | yes |
+| C++ calling the global names (`::roundf(x)`, `roundf(x)`) | yes |
+| C++ `std::roundf`, `std::fma`, `std::trunc`, ... | no (same with GCC 13) |
+| C++23 `import std;` | no |
+
+Workaround: in C++ use the global C names from `<math.h>` instead of the `std::` versions.
+
 ## Vagrant Cross
 
 build
