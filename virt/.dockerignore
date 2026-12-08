@@ -1,8 +1,0 @@
-.git
-.vagrant
-.dev
-*.log
-
-build/
-src/
-*.tar.gz

@@ -24,7 +24,7 @@ The script:
 ```
 
 Use the toolchain through the symlink, so the PATH does not change when GCC is updated
-(same paths as the Vagrant and Docker builds below):
+(same path as the Docker build below):
 
 `export PATH=$HOME/x-tools/m68k-elf/bin:$PATH`
 
@@ -86,28 +86,6 @@ They are not fatal and the build completes. Cause:
 
 Workaround: in C++ use the global C names from `<math.h>` instead of the `std::` versions.
 
-## Vagrant Cross
-
-build
-
-`export VAGRANT_LOG='info'`
-
-`vagrant up`
-
-
-in powershell:
-`>PS`
-
-`[Environment]::SetEnvironmentVariable("VAGRANT_LOG", "info", "User")`
-
-`vagrant up --debug 2>&1 | Tee-Object -FilePath ".\vagrant.log`
-
-
-run
-`vagrant ssh`
-
-`[vagrant@localhost ~]$ $CC -v`
-
 ## Docker (multi-stage, 64-bit Intel Linux)
 
 `Dockerfile` in the repository root builds the same toolchain as the native script
@@ -133,34 +111,9 @@ add `--user "$(id -u):$(id -g)"` to keep your own ownership.
 If `docker build` fails with `stat ~/.docker/buildx/instances: permission denied`,
 the buildx folder is owned by root: `sudo chown -R "$USER" ~/.docker/buildx`
 
-## Docker Cross (old, virt/)
-Docker on Windows using Vagrant and accessible via Ubuntu on Windows (WSL)
-[GitHub vagrant-wsl-docker](https://github.com/haxorof/vagrant-wsl-docker)
+## Manual build order (reference)
 
-test it:
-
-windows
-
-`set DOCKER_HOST=tcp://127.0.0.1:2375`
-
-`docker info`
-
-build
-
-`docker build -t m68kcross .`
-
-`docker buildx build -t m68kcross:11.2 . --load --builder "$(docker buildx create --driver-opt env.BUILDKIT_STEP_LOG_MAX_SIZE=100000000 --driver-opt env.BUILDKIT_STEP_LOG_MAX_SPEED=10000000)"`
-
-push
-`docker image push mrszb/m68kcross:VER m68kcross:11.2`
-
-`docker tag HASH mrszb/m68kcross:VER`
-
-`docker push mrszb/m68kcross:VER`
-
-run
-`docker run -i -t m68kcross`
-
-`docker run -i -t m68kcross  /bin/bash ./entry-point.sh`
-
-`docker run -i -v /c/Users:/data -t m68kcross /bin/bash`
+`docs/manual-build-order.sh` shows the build sequence crosstool-NG runs underneath
+(binutils → core gcc → newlib → final gcc → gdb) as plain configure/make steps.
+It is for reading, not part of the build. The older Vagrant and `virt/` Docker builds
+(GCC 11.2) are kept in the tag `legacy-gcc11-vagrant`.
