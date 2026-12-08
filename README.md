@@ -9,13 +9,43 @@ The script:
 - clones and builds [crosstool-NG](https://github.com/crosstool-ng/crosstool-ng) into `.crosstool/`
 - builds the toolchain from `ct-ng-m68k-config.txt` (GCC 13, binutils 2.41, newlib 4.3) in `.crosschainbuild/`
 
-The toolchain (target `m68k-elf`, default CPU `cpu32`) is installed in
-`~/x-tools/m68k-elf-gcc-<gcc version>-x64-linux`, and the script points the
-symlink `~/x-tools/m68k-elf` at it:
+### Naming
+
+- target tuple: `m68k-elf` (vendor omitted), so the tools are `m68k-elf-gcc`, `m68k-elf-g++`, `m68k-elf-as`, `m68k-elf-ld`, `m68k-elf-objdump`, ...
+- default CPU: `cpu32` (`-mcpu=cpu32` is implied, other CPUs can still be chosen with `-mcpu=`)
+- install folder: `~/x-tools/m68k-elf-gcc-<gcc version>-x64-linux`, e.g. `~/x-tools/m68k-elf-gcc-13.5.0-x64-linux`
+- symlink: `~/x-tools/m68k-elf` -> the folder above, updated by the script after each build
+
+```
+~/x-tools/
+├── m68k-elf -> m68k-elf-gcc-13.5.0-x64-linux
+└── m68k-elf-gcc-13.5.0-x64-linux/
+    └── bin/m68k-elf-gcc ...
+```
+
+Use the toolchain through the symlink, so the PATH does not change when GCC is updated
+(same paths as the Vagrant and Docker builds below):
 
 `export PATH=$HOME/x-tools/m68k-elf/bin:$PATH`
 
 `m68k-elf-gcc --version`
+
+`m68k-elf-gcc -mcpu=cpu32 -O2 -c test.c`
+
+Builds before this change were named `m68k-unknown-elf-*` and installed in `~/x-tools/m68k-unknown-elf`;
+that folder can be removed (`chmod -R u+w` first, it is read-only).
+
+The naming comes from these settings in `ct-ng-m68k-config.txt`:
+
+```
+CT_OMIT_TARGET_VENDOR=y
+CT_TARGET_VENDOR=""
+CT_ARCH_CPU="cpu32"
+CT_PREFIX_DIR="${CT_PREFIX:-${HOME}/x-tools}/m68k-elf-gcc-${CT_GCC_VERSION}-x64-linux"
+```
+
+`CT_TARGET_VENDOR=""` alone is not enough: crosstool-NG canonicalises the tuple with `config.sub`,
+which puts `unknown` back unless `CT_OMIT_TARGET_VENDOR=y` is set.
 
 Notes:
 - the script unsets `LD_LIBRARY_PATH` for the build because crosstool-NG refuses to run with it set
