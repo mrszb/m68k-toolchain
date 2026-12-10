@@ -321,6 +321,16 @@ static void show_config(void)
     snprintf(buf, sizeof buf, "[%zu]", (size_t)7);
     printf("  info printf(\"%%zu\", 7)          -> %s   (C99 formats %s)\n", buf,
            strcmp(buf, "[7]") ? "disabled" : "enabled");
+
+    /* A conversion the library does not support also leaves its argument
+       (or half of it) unread, so every later conversion is shifted. With all
+       three formats enabled each line below ends in |9. */
+    snprintf(buf, sizeof buf, "[%f|%d]", 1.5, 9);
+    printf("  info printf(\"%%f|%%d\", 1.5, 9)        -> %s\n", buf);
+    snprintf(buf, sizeof buf, "[%lld|%d]", 12345678901ll, 9);
+    printf("  info printf(\"%%lld|%%d\", 12345678901, 9) -> %s\n", buf);
+    snprintf(buf, sizeof buf, "[%zu|%d]", (size_t)7, 9);
+    printf("  info printf(\"%%zu|%%d\", 7, 9)         -> %s\n", buf);
 }
 
 int main(void)
