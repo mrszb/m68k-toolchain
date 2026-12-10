@@ -121,6 +121,40 @@ add `--user "$(id -u):$(id -g)"` to keep your own ownership.
 If `docker build` fails with `stat ~/.docker/buildx/instances: permission denied`,
 the buildx folder is owned by root: `sudo chown -R "$USER" ~/.docker/buildx`
 
+## Testing the toolchain
+
+`tests/` checks that the toolchain produces working CPU32 code with a working newlib:
+
+- **CPU32 instruction check** (`cpu32_check.py`): disassembles `libc.a`, `libm.a`, `libgcc.a`
+  and the test program and fails on any instruction the CPU32 cannot execute (bit-field ops,
+  CAS, FPU opcodes, memory-indirect addressing, ...). It catches libraries that were quietly
+  built for the 68020.
+- **newlib run test** (`newlib_test.c`): about 60 checks of stdio, string.h, stdlib, malloc,
+  setjmp/longjmp, ctype, libm and libgcc's 64-bit and soft-float helpers, built with its own
+  startup code (`crt0.S`), system calls (`syscalls.c`) and linker script (`test.ld`), and run
+  bare metal in `m68krun`, a small runner around the [Musashi](https://github.com/kstenerud/Musashi)
+  680x0 core. The exit status is the number of failed checks.
+
+Musashi emulates a 68020, not a CPU32, so a 68020-only instruction would run there without
+complaint; that is why the static check is a separate step.
+
+The test also prints, as information only, which optional newlib formats this configuration
+has: `%f`, `%lld` and C99 formats such as `%zu` are off in `ct-ng-m68k-config.txt`.
+
+Docker (uses the `build` stage, which has the host compiler, python3 and git; the final image is unchanged):
+
+`docker build --target test .`
+
+native, with the toolchain on `PATH`:
+
+```
+export PATH=$HOME/x-tools/m68k-elf/bin:$PATH
+make -C tests            # check = cpu32 + run
+```
+
+`make -C tests cpu32` and `make -C tests run` run the two parts on their own.
+The first run clones Musashi into `tests/musashi`.
+
 ## Manual build order (reference)
 
 `docs/manual-build-order.sh` shows the build sequence crosstool-NG runs underneath

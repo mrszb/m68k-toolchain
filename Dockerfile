@@ -63,6 +63,17 @@ RUN --mount=type=cache,target=/home/builder/src,uid=1000,gid=1000 \
     || { tail -n 100 build.log; exit 1; }
 
 ########################################################################
+# optional self-test, not part of the image:
+#   docker build --target test .
+# CPU32 instruction check of libc.a, libm.a, libgcc.a and a newlib test
+# program run bare metal in the Musashi 680x0 emulator (see tests/)
+FROM build AS test
+
+COPY --chown=builder:builder tests/ /home/builder/tests/
+ENV PATH=/home/x-tools/m68k-elf/bin:$PATH
+RUN make -C /home/builder/tests check
+
+########################################################################
 # runtime image: Debian slim + make + the toolchain
 FROM debian:${DEBIAN_RELEASE}-slim
 

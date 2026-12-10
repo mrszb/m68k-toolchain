@@ -1,3 +1,7 @@
-# the image build only needs the crosstool-NG config
+# the image build only needs the crosstool-NG config;
+# the optional test stage (docker build --target test) also needs tests/
 *
 !ct-ng-m68k-config.txt
+!tests
+tests/build
+tests/musashi
