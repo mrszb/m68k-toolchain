@@ -137,7 +137,7 @@ cpu32_check: .../m68k-elf/lib/libm.a: 39715 instructions, OK
 cpu32_check: .../m68k-elf/16.2.0/libgcc.a: 14700 instructions, OK
 ...
 newlib_test: 60 checks, 0 failed -> PASS
-[m68krun] stopped after 2393701 cycles, exit status 0
+[m68krun] stopped after 2446133 cycles, exit status 0
 ```
 
 (GCC 16.2.0, binutils 2.47, newlib 4.6.0, native build). About 2.4 million cycles is
