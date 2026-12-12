@@ -22,7 +22,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # same crosstool-NG as the native build (1.29.0.43_f2fa51d)
-ARG CT_NG_VERSION=f2fa51d
+ARG CT_NG_VERSION=f2fa51d9dbc47b5c1b8191af4eab003265c2812d
 RUN git clone https://github.com/crosstool-ng/crosstool-ng /tmp/crosstool-ng \
     && cd /tmp/crosstool-ng \
     && git checkout ${CT_NG_VERSION} \
