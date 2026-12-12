@@ -1,6 +1,11 @@
 #
-# Toolchain self-test: does the m68k-elf toolchain produce correct CPU32 code
-# with working newlib (libc, libm) and libgcc?
+# Bare-metal m68k-elf toolchain regression suite.
+#
+# Checks CPU32 instruction compatibility, selected Newlib and libgcc
+# functionality, and C++23 standard library modules (std and std.compat).
+#
+# Static instruction checks complement execution in the Musashi 68020
+# emulator, which does not enforce CPU32 instruction restrictions.
 #
 #   make            same as make check
 #   make check      cpu32 + run + cxx23
@@ -8,9 +13,13 @@
 #                   program contain only instructions the CPU32 can execute
 #   make run        build newlib_test and run it bare metal in m68krun
 #                   (Musashi 680x0 core); exit status = number of failures
-#   make modules    build C++23 standard library module interfaces
-#   make cxx23      build, validate and run C++23 module tests
-#   make clean
+#   make modules       build C++23 compiled module interfaces
+#   make cxx23-build   compile and link both C++23 test programs
+#   make cxx23-cpu32   check CPU32 instructions in both executables
+#   make cxx23-run     execute both C++23 test programs
+#   make cxx23         complete C++23 regression
+#   make clean         remove generated build files
+#   make distclean     also remove the Musashi checkout
 #
 # Needs: m68k-elf-gcc and m68k-elf-g++ on PATH (or CROSS_COMPILE=...), a host C compiler,
 # python3, git (first run clones Musashi into ./musashi).
