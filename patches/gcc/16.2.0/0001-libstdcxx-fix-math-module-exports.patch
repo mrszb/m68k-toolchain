@@ -1,0 +1,296 @@
+--- a/libstdc++-v3/src/c++23/std-clib.cc.in
++++ b/libstdc++-v3/src/c++23/std-clib.cc.in
+@@ -92,67 +92,130 @@
+ {
+   using std::abs;
+   using std::acos;
++#if defined(_GLIBCXX_HAVE_ACOSF)
+   using std::acosf;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::acosh;
+   using std::acoshf;
+   using std::acoshl;
++#endif
++#if defined(_GLIBCXX_HAVE_ACOSL)
+   using std::acosl;
++#endif
+   using std::asin;
++#if defined(_GLIBCXX_HAVE_ASINF)
+   using std::asinf;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::asinh;
+   using std::asinhf;
+   using std::asinhl;
++#endif
++#if defined(_GLIBCXX_HAVE_ASINL)
+   using std::asinl;
++#endif
+   using std::atan;
+   using std::atan2;
++#if defined(_GLIBCXX_HAVE_ATAN2F)
+   using std::atan2f;
++#endif
++#if defined(_GLIBCXX_HAVE_ATAN2L)
+   using std::atan2l;
++#endif
++#if defined(_GLIBCXX_HAVE_ATANF)
+   using std::atanf;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::atanh;
+   using std::atanhf;
+   using std::atanhl;
++#endif
++#if defined(_GLIBCXX_HAVE_ATANL)
+   using std::atanl;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::cbrt;
+   using std::cbrtf;
+   using std::cbrtl;
++#endif
+   using std::ceil;
++#if defined(_GLIBCXX_HAVE_CEILF)
+   using std::ceilf;
++#endif
++#if defined(_GLIBCXX_HAVE_CEILL)
+   using std::ceill;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::copysign;
+   using std::copysignf;
+   using std::copysignl;
++#endif
+   using std::cos;
++#if defined(_GLIBCXX_HAVE_COSF)
+   using std::cosf;
++#endif
+   using std::cosh;
++#if defined(_GLIBCXX_HAVE_COSHF)
+   using std::coshf;
++#endif
++#if defined(_GLIBCXX_HAVE_COSHL)
+   using std::coshl;
++#endif
++#if defined(_GLIBCXX_HAVE_COSL)
+   using std::cosl;
++#endif
++#if defined(_GLIBCXX_USE_C99_MATH_FUNCS) && defined(_GLIBCXX_HAVE_C99_FLT_EVAL_TYPES)
+   using std::double_t;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::erf;
+   using std::erfc;
+   using std::erfcf;
+   using std::erfcl;
+   using std::erff;
+   using std::erfl;
++#endif
+   using std::exp;
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::exp2;
+   using std::exp2f;
+   using std::exp2l;
++#endif
++#if defined(_GLIBCXX_HAVE_EXPF)
+   using std::expf;
++#endif
++#if defined(_GLIBCXX_HAVE_EXPL)
+   using std::expl;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::expm1;
+   using std::expm1f;
+   using std::expm1l;
++#endif
+   using std::fabs;
++#if defined(_GLIBCXX_HAVE_FABSF)
+   using std::fabsf;
++#endif
++#if defined(_GLIBCXX_HAVE_FABSL)
+   using std::fabsl;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::fdim;
+   using std::fdimf;
+   using std::fdiml;
++#endif
++#if defined(_GLIBCXX_USE_C99_MATH_FUNCS) && defined(_GLIBCXX_HAVE_C99_FLT_EVAL_TYPES)
+   using std::float_t;
++#endif
+   using std::floor;
++#if defined(_GLIBCXX_HAVE_FLOORF)
+   using std::floorf;
++#endif
++#if defined(_GLIBCXX_HAVE_FLOORL)
+   using std::floorl;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::fma;
+   using std::fmaf;
+   using std::fmal;
+@@ -162,19 +225,30 @@
+   using std::fmin;
+   using std::fminf;
+   using std::fminl;
++#endif
+   using std::fmod;
++#if defined(_GLIBCXX_HAVE_FMODF)
+   using std::fmodf;
++#endif
++#if defined(_GLIBCXX_HAVE_FMODL)
+   using std::fmodl;
++#endif
+   using std::fpclassify;
+   using std::frexp;
++#if defined(_GLIBCXX_HAVE_FREXPF)
+   using std::frexpf;
++#endif
++#if defined(_GLIBCXX_HAVE_FREXPL)
+   using std::frexpl;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::hypot;
+   using std::hypotf;
+   using std::hypotl;
+   using std::ilogb;
+   using std::ilogbf;
+   using std::ilogbl;
++#endif
+   using std::isfinite;
+   using std::isgreater;
+   using std::isgreaterequal;
+@@ -186,11 +260,16 @@
+   using std::isnormal;
+   using std::isunordered;
+   using std::ldexp;
++#if defined(_GLIBCXX_HAVE_LDEXPF)
+   using std::ldexpf;
++#endif
++#if defined(_GLIBCXX_HAVE_LDEXPL)
+   using std::ldexpl;
++#endif
+ #ifndef STD_COMPAT
+   using std::lerp;
+ #endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::lgamma;
+   using std::lgammaf;
+   using std::lgammal;
+@@ -200,10 +279,16 @@
+   using std::llround;
+   using std::llroundf;
+   using std::llroundl;
++#endif
+   using std::log;
+   using std::log10;
++#if defined(_GLIBCXX_HAVE_LOG10F)
+   using std::log10f;
++#endif
++#if defined(_GLIBCXX_HAVE_LOG10L)
+   using std::log10l;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::log1p;
+   using std::log1pf;
+   using std::log1pl;
+@@ -213,17 +298,29 @@
+   using std::logb;
+   using std::logbf;
+   using std::logbl;
++#endif
++#if defined(_GLIBCXX_HAVE_LOGF)
+   using std::logf;
++#endif
++#if defined(_GLIBCXX_HAVE_LOGL)
+   using std::logl;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::lrint;
+   using std::lrintf;
+   using std::lrintl;
+   using std::lround;
+   using std::lroundf;
+   using std::lroundl;
++#endif
+   using std::modf;
++#if defined(_GLIBCXX_HAVE_MODFF)
+   using std::modff;
++#endif
++#if defined(_GLIBCXX_HAVE_MODFL)
+   using std::modfl;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::nan;
+   using std::nanf;
+   using std::nanl;
+@@ -236,9 +333,15 @@
+   using std::nexttoward;
+   using std::nexttowardf;
+   using std::nexttowardl;
++#endif
+   using std::pow;
++#if defined(_GLIBCXX_HAVE_POWF)
+   using std::powf;
++#endif
++#if defined(_GLIBCXX_HAVE_POWL)
+   using std::powl;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::remainder;
+   using std::remainderf;
+   using std::remainderl;
+@@ -257,28 +360,51 @@
+   using std::scalbn;
+   using std::scalbnf;
+   using std::scalbnl;
++#endif
+   using std::signbit;
+   using std::sin;
++#if defined(_GLIBCXX_HAVE_SINF)
+   using std::sinf;
++#endif
+   using std::sinh;
++#if defined(_GLIBCXX_HAVE_SINHF)
+   using std::sinhf;
++#endif
++#if defined(_GLIBCXX_HAVE_SINHL)
+   using std::sinhl;
++#endif
++#if defined(_GLIBCXX_HAVE_SINL)
+   using std::sinl;
++#endif
+   using std::sqrt;
++#if defined(_GLIBCXX_HAVE_SQRTF)
+   using std::sqrtf;
++#endif
++#if defined(_GLIBCXX_HAVE_SQRTL)
+   using std::sqrtl;
++#endif
+   using std::tan;
++#if defined(_GLIBCXX_HAVE_TANF)
+   using std::tanf;
++#endif
+   using std::tanh;
++#if defined(_GLIBCXX_HAVE_TANHF)
+   using std::tanhf;
++#endif
++#if defined(_GLIBCXX_HAVE_TANHL)
+   using std::tanhl;
++#endif
++#if defined(_GLIBCXX_HAVE_TANL)
+   using std::tanl;
++#endif
++#ifdef _GLIBCXX_USE_C99_MATH_FUNCS
+   using std::tgamma;
+   using std::tgammaf;
+   using std::tgammal;
+   using std::trunc;
+   using std::truncf;
+   using std::truncl;
++#endif
+ 
+ #if __cpp_lib_math_special_functions && !defined(STD_COMPAT)
+   using std::assoc_laguerre;

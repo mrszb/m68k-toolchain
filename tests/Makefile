@@ -3,19 +3,23 @@
 # with working newlib (libc, libm) and libgcc?
 #
 #   make            same as make check
-#   make check      cpu32 + run
+#   make check      cpu32 + run + cxx23
 #   make cpu32      static check: libc.a, libm.a, libgcc.a and the test
 #                   program contain only instructions the CPU32 can execute
 #   make run        build newlib_test and run it bare metal in m68krun
 #                   (Musashi 680x0 core); exit status = number of failures
+#   make modules    build C++23 standard library module interfaces
+#   make cxx23      build, validate and run C++23 module tests
 #   make clean
 #
-# Needs: m68k-elf-gcc on PATH (or CROSS_COMPILE=...), a host C compiler,
+# Needs: m68k-elf-gcc and m68k-elf-g++ on PATH (or CROSS_COMPILE=...), a host C compiler,
 # python3, git (first run clones Musashi into ./musashi).
 #
 
 CROSS_COMPILE ?= m68k-elf-
 CC      = $(CROSS_COMPILE)gcc
+CXX     = $(CROSS_COMPILE)g++
+NM      = $(CROSS_COMPILE)nm
 OBJCOPY = $(CROSS_COMPILE)objcopy
 OBJDUMP = $(CROSS_COMPILE)objdump
 SIZE    = $(CROSS_COMPILE)size
@@ -42,7 +46,7 @@ LIBS_TO_CHECK = $(shell for l in libc.a libm.a libgcc.a; do $(CC) $(CPUFLAGS) -p
 
 all: check
 
-check: cpu32 run
+check: cpu32 run cxx23
 
 # ---------------------------------------------------------------- target side
 $(BUILD)/%.o: %.c
@@ -90,3 +94,62 @@ distclean: clean
 	rm -rf $(MUSASHI)
 
 .PHONY: all check cpu32 run clean distclean
+
+
+# --------------------------------------------------------------- C++23 modules
+CXXBUILD = $(BUILD)/cxx23
+CXXFLAGS = $(CFLAGS) -std=gnu++23 -fmodules
+
+# Locate the installed standard library module sources.
+MODULE_DIR = $(dir $(shell $(CXX) $(CPUFLAGS) -print-file-name=libstdc++.a))../include/c++/$(shell $(CXX) -dumpversion)/bits
+
+CXX_TESTS = std_test std_compat_test
+CXX_ELFS = $(addprefix $(CXXBUILD)/,$(addsuffix .elf,$(CXX_TESTS)))
+CXX_BINS = $(CXX_ELFS:.elf=.bin)
+
+$(CXXBUILD)/gcm.cache/std.gcm: $(MODULE_DIR)/std.cc
+	@mkdir -p $(CXXBUILD)
+	cd $(CXXBUILD) && $(CXX) $(CXXFLAGS) \
+	    -fmodule-only -c $(abspath $<)
+
+$(CXXBUILD)/gcm.cache/std.compat.gcm: $(MODULE_DIR)/std.compat.cc $(CXXBUILD)/gcm.cache/std.gcm
+	cd $(CXXBUILD) && $(CXX) $(CXXFLAGS) \
+	    -fmodule-only -c $(abspath $<)
+
+modules: $(CXXBUILD)/gcm.cache/std.gcm $(CXXBUILD)/gcm.cache/std.compat.gcm
+
+$(CXXBUILD)/std_test.o: std_test.cpp $(CXXBUILD)/gcm.cache/std.gcm
+	cd $(CXXBUILD) && $(CXX) $(CXXFLAGS) \
+	    -c $(abspath $<) -o $(notdir $@)
+
+$(CXXBUILD)/std_compat_test.o: std_compat_test.cpp $(CXXBUILD)/gcm.cache/std.compat.gcm
+	cd $(CXXBUILD) && $(CXX) $(CXXFLAGS) \
+	    -c $(abspath $<) -o $(notdir $@)
+
+$(CXXBUILD)/%.elf: $(CXXBUILD)/%.o $(BUILD)/crt0.o $(BUILD)/syscalls.o test.ld
+	$(CXX) $(CPUFLAGS) -nostdlib -T test.ld \
+	    -Wl,--gc-sections -Wl,--no-warn-rwx-segments \
+	    -Wl,-Map=$(@:.elf=.map) \
+	    $(BUILD)/crt0.o $< $(BUILD)/syscalls.o \
+	    -Wl,--start-group -lstdc++ -lm -lc -lgcc -Wl,--end-group \
+	    -o $@
+	$(SIZE) $@
+
+$(CXXBUILD)/%.bin: $(CXXBUILD)/%.elf
+	$(OBJCOPY) -O binary $< $@
+
+cxx23-build: $(CXX_ELFS)
+
+cxx23-cpu32: cxx23-build
+	@echo "== C++23 CPU32 instruction check"
+	$(PYTHON) cpu32_check.py --objdump $(OBJDUMP) $(CXX_ELFS)
+
+cxx23-run: $(CXX_BINS) $(BUILD)/m68krun
+	@set -e; for bin in $(CXX_BINS); do \
+	    echo "== running $$bin in m68krun"; \
+	    $(BUILD)/m68krun $$bin; \
+	done
+
+cxx23: cxx23-build cxx23-cpu32 cxx23-run
+
+.PHONY: modules cxx23-build cxx23-cpu32 cxx23-run cxx23

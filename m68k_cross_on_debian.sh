@@ -90,6 +90,7 @@ build_cross()
     rm -rf ${CROSSCHAIN_BUILD_DIR}
     mkdir ${CROSSCHAIN_BUILD_DIR}
     cp ct-ng-m68k-config.txt ${CROSSCHAIN_BUILD_DIR}/.config
+    cp -a patches "${CROSSCHAIN_BUILD_DIR}/" || exit 1
     cd ${CROSSCHAIN_BUILD_DIR} || exit 1
 
     ${CROSSTOOL_DIR}/bin/ct-ng upgradeconfig || exit 1

@@ -47,6 +47,7 @@ USER builder
 WORKDIR /home/builder/build
 
 COPY --chown=builder:builder ct-ng-m68k-config.txt .config
+COPY --chown=builder:builder patches/ patches/
 
 # Docker specific settings on top of the shared config:
 # install to /home/x-tools/m68k-elf (same path as the old image), plain log output
