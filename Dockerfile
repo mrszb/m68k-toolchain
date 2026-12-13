@@ -3,16 +3,8 @@
 # Bare-metal m68k-elf cross-toolchain for CPU32.
 # Host architecture: x86-64 Linux (linux/amd64).
 #
-# Multi-stage build:
-#   crosstool-ng - build dependencies and pinned crosstool-NG
-#   build        - build and install the cross-toolchain
-#   test         - optional CPU32, Newlib and C++23 regression tests
-#   runtime      - slim Debian image with the installed toolchain
-#
-# Only the finished toolchain is copied into the final runtime image.
-#
-#   docker build -t m68kcross .
-#   docker run -it --rm -v "$PWD":/src m68kcross
+# Build with --target runtime (default), emulator or test.
+# See README.md for tags and examples.
 
 ARG DEBIAN_RELEASE=trixie
 
@@ -73,26 +65,23 @@ RUN --mount=type=cache,target=/home/builder/src,uid=1000,gid=1000 \
     || { tail -n 100 build.log; exit 1; }
 
 ########################################################################
-# optional self-test, not part of the image:
-#   docker build --target test .
-# Regression coverage:
-#   - CPU32 instruction checks of libc.a, libm.a and libgcc.a
-#   - Newlib runtime regression (60 checks)
-#   - C++23 std and std.compat module generation and compilation
-#   - CPU32 instruction checks of all regression executables
-#   - Bare-metal execution in the Musashi 68020 emulator
-#
-# Musashi emulates a 68020, not CPU32. The separate static instruction
-# checks detect unsupported instructions in the checked artifacts.
-FROM build AS test
+# Reuse the native suite's Musashi revision, host build and CPU32 flags.
+FROM build AS support
 
-COPY --chown=builder:builder tests/ /home/builder/tests/
 ENV PATH=/home/x-tools/m68k-elf/bin:$PATH
-RUN make -C /home/builder/tests check
+COPY --chown=builder:builder tests/ /home/builder/tests/
+WORKDIR /home/builder/tests
+RUN make build/m68krun build/crt0.o build/syscalls.o
+
+# Keep the entire build tree and run every regression during the test build.
+FROM support AS test
+COPY --chown=builder:builder tools/ /home/builder/tools/
+RUN make check
+CMD ["make", "check"]
 
 ########################################################################
 # runtime image: Debian slim + make + the toolchain
-FROM debian:${DEBIAN_RELEASE}-slim
+FROM debian:${DEBIAN_RELEASE}-slim AS toolchain
 
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
@@ -107,3 +96,17 @@ ENV CXX=/home/x-tools/m68k-elf/bin/m68k-elf-g++
 
 WORKDIR /src
 CMD ["/bin/bash"]
+
+# Copy only the installed tools and board support into the thin image.
+FROM toolchain AS emulator
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3-minimal \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV M68K_BSP=/opt/m68k/emulator
+COPY --from=support --chmod=755 /home/builder/tests/build/m68krun /home/builder/tests/cpu32_check.py /usr/local/bin/
+COPY --from=support /home/builder/tests/build/crt0.o /home/builder/tests/build/syscalls.o /home/builder/tests/test.ld /home/builder/tests/Makefile ${M68K_BSP}/
+COPY --from=support /home/builder/tests/musashi/m68k.h /home/builder/tests/musashi/softfloat/README.txt /usr/local/share/doc/m68krun/
+
+# Keep the lightweight image as the default for unqualified builds.
+FROM toolchain AS runtime

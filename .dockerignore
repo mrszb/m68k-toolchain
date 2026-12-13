@@ -1,5 +1,4 @@
-# the image build only needs the crosstool-NG config;
-# the optional test stage (docker build --target test) also needs tests/
+# Shared toolchain inputs, emulator support and regression suite.
 *
 !ct-ng-m68k-config.txt
 !patches/
@@ -7,3 +6,5 @@
 !tests
 tests/build
 tests/musashi
+!tools/
+!tools/*.sh
