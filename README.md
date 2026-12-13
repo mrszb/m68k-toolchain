@@ -26,6 +26,12 @@ f2fa51d9dbc47b5c1b8191af4eab003265c2812d
 Both builds also use the same toolchain configuration and local
 GCC patches.
 
+The saved configuration selects the MPFR 4.2 series and records 4.2.1.
+For this selection, the pinned crosstool-NG Kconfig defaults to 4.2.2.
+The upgraded native configuration and both validated build logs show
+MPFR 4.2.2. Check the effective versions after `ct-ng upgradeconfig`
+when comparing builds.
+
 ## Native Cross (Debian / Ubuntu / Fedora / WSL)
 
 ```sh
@@ -118,8 +124,9 @@ and parallelism.
 
 ## Target architecture and ABI
 
-The toolchain is configured for bare-metal CPU32 processors,
-including the CPU32-based MC683xx family.
+The toolchain targets bare-metal CPU32 processors, including CPU32-based
+members of the MC683xx family. Other MC683xx processors can use different
+cores. Check the processor's instruction set before using these libraries.
 
 | Property | Configuration |
 |---|---|
@@ -221,28 +228,55 @@ CPU32 runtime libraries.
 
 ## Docker (multi-stage, Linux amd64)
 
-The `Dockerfile` builds the same toolchain configuration
-for an x86-64 Linux host.
+The validated images are local builds. They have not been published to a
+public registry. Build the images you need before running the examples.
 
-The build has four stages:
+All three images share the native CPU32 configuration, patches and
+component versions. The compiler prefix is `/home/x-tools/m68k-elf`.
+BuildKit can reuse the compiler build across targets and caches downloaded
+source archives between builds.
 
-| Stage | Purpose |
+| Image | Contents and default command |
 |---|---|
-| `crosstool-ng` | Debian trixie, build dependencies and pinned crosstool-NG |
-| `build` | Cross-toolchain compilation and installation |
-| `test` | Optional CPU32 and C/C++ regression tests |
-| Final runtime | Debian slim, make and the installed toolchain |
-
-The toolchain is installed in `/home/x-tools/m68k-elf`.
-
-Downloaded source tarballs are retained in a Docker build cache.
-The final runtime image does not include the compiler build
-environment or the regression test emulator.
+| `m68k-toolchain:runtime` | Debian slim, make, cross-compiler, binutils, target headers and libraries. Opens Bash in `/src`. |
+| `m68k-toolchain:emulator` | Runtime plus Musashi, CPU32 checker, startup and syscall objects, linker script and module build rules. Opens Bash in `/src`. |
+| `m68k-toolchain:test` | Full compiler build tree, host development tools, comparison scripts in `/home/builder/tools` and regression suite. Runs `make check` as `builder` in `/home/builder/tests`. |
 
 ### Build
 
+From the repository root on Linux amd64 with BuildKit enabled, choose
+the targets you need. Omitting `--target` selects `runtime`.
+
 ```sh
-docker build -t m68kcross .
+docker build --target runtime -t m68k-toolchain:runtime .
+docker build --target emulator -t m68k-toolchain:emulator .
+docker build --target test -t m68k-toolchain:test .
+```
+
+Only `test` runs the full regression suite during the build. Both
+`emulator` and `test` require access to GitHub for the first Musashi
+checkout. Neither slim image contains the compiler build tree.
+
+### Local release tags and image sizes
+
+| Standard tag | Version-specific tag | Measured size |
+|---|---|---:|
+| `m68k-toolchain:runtime` | `m68k-toolchain:16.2.0-cpu32-runtime` | 281.52 MB |
+| `m68k-toolchain:emulator` | `m68k-toolchain:16.2.0-cpu32-emulator` | 300.76 MB |
+| `m68k-toolchain:test` | `m68k-toolchain:16.2.0-cpu32-test` | 9.71 GB |
+
+These are Docker's reported image sizes on 13 December 2026 in decimal
+units. Shared layers affect total disk usage. Changes to the base image
+or installed packages can change the sizes of future builds.
+
+After building and validating the standard tags locally, use the matching
+commands below to assign version-specific aliases. Each command points
+the destination tag at the source image, replacing any previous mapping.
+
+```sh
+docker tag m68k-toolchain:runtime m68k-toolchain:16.2.0-cpu32-runtime
+docker tag m68k-toolchain:emulator m68k-toolchain:16.2.0-cpu32-emulator
+docker tag m68k-toolchain:test m68k-toolchain:16.2.0-cpu32-test
 ```
 
 ### Use
@@ -250,13 +284,13 @@ docker build -t m68kcross .
 Interactive shell with the current directory mounted:
 
 ```sh
-docker run -it --rm -v "$PWD":/src m68kcross
+docker run -it --rm -v "$PWD":/src m68k-toolchain:runtime
 ```
 
 Build a project using its Makefile:
 
 ```sh
-docker run --rm -v "$PWD":/src m68kcross make
+docker run --rm -v "$PWD":/src m68k-toolchain:runtime make
 ```
 
 `CC`, `CXX` and `PATH` are configured for the cross-toolchain.
@@ -267,7 +301,7 @@ Compile a small function from standard input and disassemble it:
 
 ```sh
 echo 'int add(int a, int b) { return a + b; }' |
-    docker run --rm -i m68kcross sh -c \
+    docker run --rm -i m68k-toolchain:runtime sh -c \
     "m68k-elf-gcc --version | head -1 &&
      m68k-elf-gcc -O2 -x c -c - -o /tmp/t.o &&
      m68k-elf-objdump -d /tmp/t.o"
@@ -276,9 +310,37 @@ echo 'int add(int a, int b) { return a + b; }' |
 This only compiles an object file. Linking a bare-metal
 application requires suitable startup code and a linker script.
 
+### Run a C++23 application in Musashi
+
+Run this from the repository root to use the existing `std.compat`
+example. The temporary directory keeps generated files off the host.
+
+```sh
+docker run --rm -v "$PWD":/src:ro m68k-toolchain:emulator sh -ec '
+    cd "$(mktemp -d)"
+    flags="-mcpu=cpu32 -O2 -std=gnu++23 -fmodules"
+    make -f "$M68K_BSP/Makefile" modules CXXBUILD=. CXXFLAGS="$flags"
+    "$CXX" $flags -nostdlib -T "$M68K_BSP/test.ld" \
+        -Wl,--gc-sections -Wl,--no-warn-rwx-segments \
+        "$M68K_BSP/crt0.o" /src/tests/std_compat_test.cpp "$M68K_BSP/syscalls.o" \
+        -Wl,--start-group -lstdc++ -lm -lc -lgcc -Wl,--end-group -o app.elf
+    cpu32_check.py app.elf
+    m68k-elf-objcopy -O binary app.elf app.bin
+    m68krun app.bin
+'
+```
+
+The `modules` target uses the installed compiler to generate both
+interfaces in `./gcm.cache`. For persistent builds, work in a writable
+mounted directory and regenerate the cache when flags or compilers change.
+The packaged Makefile is for the `modules` target here. Use the test image
+for the full suite. Musashi emulates a 68020, so check the ELF for CPU32
+instructions before running the flat binary. The startup code, syscalls
+and 1 MiB RAM layout are specific to this emulator.
+
 ### Docker notes
 
-The container runs as root by default, so files created
+The runtime and emulator containers run as root by default, so files created
 in `/src` may be owned by root on a Linux host.
 
 Use the following option to retain your own ownership:
@@ -299,16 +361,6 @@ by root. If so:
 ```sh
 sudo chown -R "$USER" ~/.docker/buildx
 ```
-
-Measured build results on a Ryzen 9 5900X with Docker Desktop
-and cached source tarballs:
-
-| Build | Elapsed time |
-|---|---:|
-| Docker test stage | 10 min 22 sec |
-| Docker runtime image | 10 min 15 sec |
-
-The measured final runtime image size is approximately 282 MB.
 
 ## C++23 standard library modules
 
@@ -518,13 +570,14 @@ compiler options.
 
 ### Run tests in Docker
 
-```sh
-docker build --target test .
-```
+After building the test image, rerun the suite or force a fresh
+compilation inside a disposable container. The second command also
+regenerates both module interfaces using the installed compiler.
 
-The test stage includes the host tools needed for the
-regression suite. It does not increase the final runtime
-image size.
+```sh
+docker run --rm m68k-toolchain:test
+docker run --rm m68k-toolchain:test sh -ec 'make clean && make check'
+```
 
 ### Reference regression results
 
@@ -566,9 +619,10 @@ The installed `std.cc`, `std.compat.cc` and target
 `c++config.h` files were also verified to have identical
 SHA256 checksums in the native and Docker installations.
 
-These results demonstrate consistency of the tested
-artifacts, not complete binary reproducibility of the
-entire toolchain.
+With matching regression flags, the native build and the Docker test
+and emulator images produced identical SHA-256 hashes for all three
+flat firmware binaries. This result applies to those binaries. It does
+not establish bit-for-bit reproducibility of the entire toolchain or images.
 
 ### Board support: system call names
 
@@ -605,25 +659,23 @@ board implementations.
 
 ## Comparing two toolchain builds
 
-`tools/` holds two scripts that check whether two installations of the toolchain contain the
-same code, for example a native build and the Docker image, or a build before and after a
-rebuild. This catches a build silently damaged by host problems (a flipped bit in one object
-file), which the tests can miss.
+`tools/` provides two scripts for comparing installed static libraries
+across builds. They can reveal changes outside the regression suite's
+coverage. Both report the first 16 hexadecimal digits of SHA-256 hashes.
 
 - `tools/libhash.sh <toolchain-root>`: one hash per installed static library, with debug
   information stripped (`objcopy --strip-debug -D`)
-- `tools/libmembers.sh <archive>`: one hash per object file inside one library, plus whether
-  that object contains a build path
+- `tools/libmembers.sh <archive>`: one hash per debug-stripped member and
+  a count of lines containing `/home/` or `/build/` in that member
 
-Plain `sha256sum` of the installed libraries is not useful for this: every library differs
-between two builds, because the debug information records the build directory
+Raw archive hashes can differ because debug information records the build directory
 (`/home/<user>/...` natively, `/home/builder/build/...` in Docker).
 
 Compare all libraries, native against Docker:
 
 ```
 tools/libhash.sh ~/x-tools/m68k-elf > native-stripped.sha
-docker run --rm -v "$PWD":/w:ro m68kcross /w/tools/libhash.sh /home/x-tools/m68k-elf > docker-stripped.sha
+docker run --rm -v "$PWD":/w:ro m68k-toolchain:runtime /w/tools/libhash.sh /home/x-tools/m68k-elf > docker-stripped.sha
 diff native-stripped.sha docker-stripped.sha
 ```
 
@@ -631,27 +683,32 @@ For any library that differs, compare its members:
 
 ```
 tools/libmembers.sh ~/x-tools/m68k-elf/m68k-elf/lib/libc.a > native-libc.txt
-docker run --rm -v "$PWD":/w:ro m68kcross /w/tools/libmembers.sh /home/x-tools/m68k-elf/m68k-elf/lib/libc.a > docker-libc.txt
+docker run --rm -v "$PWD":/w:ro m68k-toolchain:runtime /w/tools/libmembers.sh /home/x-tools/m68k-elf/m68k-elf/lib/libc.a > docker-libc.txt
 diff native-libc.txt docker-libc.txt
 ```
 
 Pass the archive as an absolute path. Both scripts set `LC_ALL=C`, so the two outputs are in
 the same order and `diff` shows only real differences.
 
-### Expected result
+### Validated comparison results
 
-Measured on 13 December 2026 (GCC 16.2.0, newlib 4.6.0, native build vs Docker image):
+On 13 December 2026, the native and Docker builds with GCC 16.2.0 and
+Newlib 4.6.0.20260123 produced matching normalized hashes for 13 of 15
+archives, including `libgcc.a`, `libm.a`, `libstdc++.a` and `libsupc++.a`.
 
-- 13 of 15 libraries are identical, including `libgcc.a`, `libm.a`, `libstdc++.a` and `libsupc++.a`
-- `libc.a` (and `libg.a`, an identical copy) differ in exactly five members, all from newlib's
-  number/text conversion code: `dtoa.o`, `gdtoa-dmisc.o`, `gdtoa-gethex.o`, `mprec.o`,
-  `strtodg.o`. Each contains a build path: their shared memory check (`Balloc`) puts the
-  source file name (`__FILE__`) into its error message, and that is ordinary data, which
-  stripping debug information does not remove.
+In both `libc.a` and `libg.a`, five of 627 members had different hashes.
+The affected Newlib objects were `libc_a-dtoa.o`, `libc_a-gdtoa-dmisc.o`,
+`libc_a-gdtoa-gethex.o`, `libc_a-mprec.o` and `libc_a-strtodg.o`.
+All five contained different build paths. Newlib's `eBalloc` wrapper
+checks the result of `Balloc` and passes `__FILE__` to the assertion
+handler. The path survives debug stripping as ordinary program data.
+The extracted `.text` sections of the five `libc.a` objects were
+byte-identical between the native and Docker builds.
 
-A difference that matches this list is harmless. Anything else, especially an object without
-a build path (`paths=0` on both sides) that still differs, needs investigating: compare the
-two object files byte by byte (`cmp -l`) and look at what the differing bytes belong to.
+Investigate future differences even in these same members. Compare the
+objects byte by byte with `cmp -l` and identify the affected sections.
+Path matches are clues. Abbreviated hashes alone cannot establish
+complete binary equivalence.
 
 ## Known limitations
 
@@ -790,14 +847,15 @@ this patch.
 
 ## Manual build order (reference)
 
-`docs/manual-build-order.sh` shows the build sequence
-crosstool-NG runs underneath:
+The active crosstool-NG configuration builds the main components in this order.
 
 ```
-binutils -> core GCC -> Newlib -> final GCC -> GDB
+binutils -> core GCC -> Newlib -> final GCC
 ```
 
-It is for reading, not part of the build.
+`docs/manual-build-order.sh` illustrates this sequence and includes an
+optional GDB step. The native and Docker builds do not run that script.
+Both disable GDB in the shared configuration (`CT_DEBUG_GDB` is unset).
 
 The older Vagrant and `virt/` Docker builds (GCC 11.2)
 are kept in the tag `legacy-gcc11-vagrant`.
