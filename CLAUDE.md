@@ -40,7 +40,9 @@ tail -f docker-test.log
 docker run --rm m68k-toolchain:test sh -ec 'make clean && make check'
 ```
 
-Images are local only and have never been pushed to a registry. The standard tags `m68k-toolchain:{runtime,emulator,test}` and their `16.2.0-cpu32-*` aliases point at the validated images. `m68kcross:latest` and `m68k-toolchain:test-legacy-20261212` are older aliases. Building straight to a standard tag moves it, so use a `-candidate` tag and promote it only after validation, as the previous Docker work did. The README's `docker build --target … -t m68k-toolchain:<role>` commands are for fresh setups.
+Images are local only and have never been pushed to a registry. The standard tags `m68k-toolchain:{runtime,emulator,test}` and their `16.2.0-cpu32-*` aliases point at the validated images. `m68kcross:latest` and `m68k-toolchain:test-legacy-20261212` are older aliases. Building straight to a standard tag moves it, so use a `-candidate` tag and promote it only after validation, as the previous Docker work did. The README's `docker build --target … -t m68k-toolchain:<role>` commands are for fresh setups. `m68k-toolchain:explorer` (Compiler Explorer on top of `emulator`) is browser-tested but has no `16.2.0-cpu32-*` alias and no regression-suite validation of its own.
+
+On a first run of a new or changed image, don't use `--rm`: if the container exits, `--rm` deletes its logs along with it. Run detached with `--name`, read `docker logs`, and `docker rm -f` it afterwards. Always pass `curl -m <seconds>` when probing a container. Docker Desktop's port proxy accepts connections even when nothing is listening, so a curl without a timeout hangs instead of failing.
 
 Regression suite (needs the cross toolchain on PATH, host cc, python3, git; first run clones Musashi into `tests/musashi`):
 
