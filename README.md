@@ -19,7 +19,7 @@ Native (Debian / Ubuntu / Fedora / WSL):
 ```sh
 ./m68k_cross_on_debian.sh
 export PATH="$HOME/x-tools/m68k-elf/bin:$PATH"
-m68k-elf-gcc -mcpu=cpu32 -O2 -c test.c
+echo 'int add(int a, int b) { return a + b; }' | m68k-elf-gcc -mcpu=cpu32 -O2 -x c -c - -o add.o
 ```
 
 Docker (Linux amd64, BuildKit):
@@ -185,6 +185,8 @@ checkout. Neither slim image contains the compiler build tree.
 | `m68k-toolchain:runtime` | `m68k-toolchain:16.2.0-cpu32-runtime` |
 | `m68k-toolchain:emulator` | `m68k-toolchain:16.2.0-cpu32-emulator` |
 | `m68k-toolchain:test` | `m68k-toolchain:16.2.0-cpu32-test` |
+
+`explorer` has no version-specific tag; it is browser-tested but not regression-validated.
 
 Measured image sizes are in [docs/VALIDATION.md](docs/VALIDATION.md#docker-image-sizes).
 
