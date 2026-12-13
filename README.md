@@ -603,6 +603,56 @@ and library features used.
 and linking tests, but these stubs are not functional
 board implementations.
 
+## Comparing two toolchain builds
+
+`tools/` holds two scripts that check whether two installations of the toolchain contain the
+same code, for example a native build and the Docker image, or a build before and after a
+rebuild. This catches a build silently damaged by host problems (a flipped bit in one object
+file), which the tests can miss.
+
+- `tools/libhash.sh <toolchain-root>`: one hash per installed static library, with debug
+  information stripped (`objcopy --strip-debug -D`)
+- `tools/libmembers.sh <archive>`: one hash per object file inside one library, plus whether
+  that object contains a build path
+
+Plain `sha256sum` of the installed libraries is not useful for this: every library differs
+between two builds, because the debug information records the build directory
+(`/home/<user>/...` natively, `/home/builder/build/...` in Docker).
+
+Compare all libraries, native against Docker:
+
+```
+tools/libhash.sh ~/x-tools/m68k-elf > native-stripped.sha
+docker run --rm -v "$PWD":/w:ro m68kcross /w/tools/libhash.sh /home/x-tools/m68k-elf > docker-stripped.sha
+diff native-stripped.sha docker-stripped.sha
+```
+
+For any library that differs, compare its members:
+
+```
+tools/libmembers.sh ~/x-tools/m68k-elf/m68k-elf/lib/libc.a > native-libc.txt
+docker run --rm -v "$PWD":/w:ro m68kcross /w/tools/libmembers.sh /home/x-tools/m68k-elf/m68k-elf/lib/libc.a > docker-libc.txt
+diff native-libc.txt docker-libc.txt
+```
+
+Pass the archive as an absolute path. Both scripts set `LC_ALL=C`, so the two outputs are in
+the same order and `diff` shows only real differences.
+
+### Expected result
+
+Measured on 13 December 2026 (GCC 16.2.0, newlib 4.6.0, native build vs Docker image):
+
+- 13 of 15 libraries are identical, including `libgcc.a`, `libm.a`, `libstdc++.a` and `libsupc++.a`
+- `libc.a` (and `libg.a`, an identical copy) differ in exactly five members, all from newlib's
+  number/text conversion code: `dtoa.o`, `gdtoa-dmisc.o`, `gdtoa-gethex.o`, `mprec.o`,
+  `strtodg.o`. Each contains a build path: their shared memory check (`Balloc`) puts the
+  source file name (`__FILE__`) into its error message, and that is ordinary data, which
+  stripping debug information does not remove.
+
+A difference that matches this list is harmless. Anything else, especially an object without
+a build path (`paths=0` on both sides) that still differs, needs investigating: compare the
+two object files byte by byte (`cmp -l`) and look at what the differing bytes belong to.
+
 ## Known limitations
 
 ### printf/scanf: no %f, %lld or C99 formats
