@@ -376,8 +376,8 @@ COPY --from=support --chmod=755 /home/builder/tests/build/m68krun /home/builder/
 # syscalls.o writes console bytes to 0xf00000 and exit status to 0xf00004.
 # Reads return EOF. The startup fault handler reports the vector at 0xf00008
 # and PC at 0xf0000c, stopping the runner. These addresses belong to the
-# simulation. Physical BJ JACK firmware needs board-specific vectors,
-# memory placement, startup and peripheral drivers such as serial output.
+# simulation. On physical CPU32 hardware, the board support package must
+# provide target-specific vectors, memory layout, startup code and drivers.
 # Do not assume the simulated RAM layout or exit register exists on hardware.
 COPY --from=support /home/builder/tests/build/crt0.o /home/builder/tests/build/syscalls.o /home/builder/tests/test.ld /home/builder/tests/Makefile ${M68K_BSP}/
 # Retain the upstream Musashi header and SoftFloat README alongside the

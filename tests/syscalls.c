@@ -3,8 +3,8 @@
  *
  * newlib's libc.a does everything (printf, malloc, ...) on top of a handful
  * of OS hooks. On a bare-metal board you provide them; these go to the
- * runner's I/O registers. A JACK port would implement the same functions
- * with the MC68340 serial module instead.
+ * runner's I/O registers. On an MC68340-based system, for example, the
+ * board support package could route console output to the serial module.
  */
 #include <errno.h>
 #include <stddef.h>
