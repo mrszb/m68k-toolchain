@@ -10,6 +10,19 @@ Build recipes, local patches and a regression suite for a bare-metal `m68k-elf` 
 
 Investigation notes, validation reports and evidence archives live outside the repo in `~/notes/m68k-toolchain`. **Read the relevant notes before changing the Dockerfile or build scripts.** Start with `docs/INDEX.md` (topic reports: 04 crosstool-NG integration, 05 native build, 06 Docker build, 07 regression tests, 11 future Newlib variants). Per-milestone evidence is in `2026-12-gcc16-cxx23-modules/archives/<date>-<topic>/`. Each has an `INDEX.md`, a `VALIDATION.md` or `VERIFICATION.md`, and a `SHA256SUMS` you can check with `sha256sum --strict -c SHA256SUMS`. The `2026-12-13-docker-image-standardization*` archives hold the current validated baseline: image IDs, cycle counts, firmware hashes and the tag-promotion rollback procedure.
 
+## Session reports
+
+At the end of each task, or when asked to "write the session report", write a short report to `~/notes/m68k-toolchain/sessions/YYYY-MM-DD-<topic>.md` (create `sessions/` if missing). If a report for the same day and topic already exists, append to it instead of overwriting. Include:
+
+- Goal
+- What was done
+- Branches and commits (hashes), plus whether anything was merged or pushed
+- Test and build results: pass/fail with the key numbers (failed checks, emulator cycles, CPU32 violations, build time, image IDs/sizes)
+- Anything that failed, and why
+- Open questions and next steps
+
+Summarize logs; don't paste them. Point to the log file path instead.
+
 ## Commands
 
 Native build (installs deps via apt-get/dnf with sudo, builds crosstool-NG into `.crosstool/`, builds the toolchain in `.crosschainbuild/`; ~16 min measured at -j25 with a warm `~/src` tarball cache). The script deletes and recreates `.crosschainbuild/`, so back up an existing install of the same GCC version before rerunning it:
