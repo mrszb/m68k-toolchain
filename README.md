@@ -121,7 +121,7 @@ change when GCC is updated:
 export PATH="$HOME/x-tools/m68k-elf/bin:$PATH"
 
 m68k-elf-gcc --version
-m68k-elf-gcc -mcpu=cpu32 -O2 -c test.c
+echo 'int add(int a, int b) { return a + b; }' | m68k-elf-gcc -mcpu=cpu32 -O2 -x c -c - -o add.o
 ```
 
 Older builds used the `m68k-unknown-elf` target name. How the vendor is
