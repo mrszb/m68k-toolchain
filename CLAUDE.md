@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-Build recipes, local patches and a regression suite for a bare-metal `m68k-elf` C/C++ cross-toolchain (GCC 16.2.0, binutils 2.47, Newlib 4.6.0.20260123) targeting the Motorola **CPU32** core, built with crosstool-NG. There is no application code: the build inputs are the files that matter. `README.md` is the detailed user documentation (ABI tables, measured reference results, known limitations).
+Build recipes, local patches and a regression suite for a bare-metal `m68k-elf` C/C++ cross-toolchain (GCC 16.2.0, binutils 2.47, Newlib 4.6.0.20260123) targeting the Motorola **CPU32** core, built with crosstool-NG. There is no application code: the build inputs are the files that matter. `README.md` is the user guide (install, Docker images, Compiler Explorer, writing bare-metal programs, known limitations, testing). Reference material is in `docs/`: `ABI.md` (types, calling conventions, ABI-sensitive options), `VALIDATION.md` (measured reference results, image sizes, native-vs-Docker comparison) and `DEVELOPMENT.md` (naming internals, crosstool-NG pin, the GCC patch, updating Compiler Explorer, manual build order). Keep that split when adding documentation.
 
 ## Notes and history
 
@@ -58,7 +58,7 @@ python3 tests/cpu32_check.py --objdump m68k-elf-objdump -v some.elf       # chec
 
 Run `make -C tests clean` after changing the toolchain or compiler flags: generated `.gcm` module interfaces and objects are compiler-specific.
 
-Compare two toolchain builds (e.g. native vs Docker): `tools/libhash.sh <toolchain-root>` and `tools/libmembers.sh <absolute-archive-path>`. The validated baseline matched 13 of 15 archives. Five Newlib members of `libc.a`/`libg.a` differed only because `__FILE__` build paths survive debug stripping, and their `.text` was byte-identical. Don't wave off future differences, even in those same members: compare them with `cmp -l` and extract the sections (see README).
+Compare two toolchain builds (e.g. native vs Docker): `tools/libhash.sh <toolchain-root>` and `tools/libmembers.sh <absolute-archive-path>`. The validated baseline matched 13 of 15 archives. Five Newlib members of `libc.a`/`libg.a` differed only because `__FILE__` build paths survive debug stripping, and their `.text` was byte-identical. Don't wave off future differences, even in those same members: compare them with `cmp -l` and extract the sections (see `docs/VALIDATION.md`).
 
 ## Architecture
 

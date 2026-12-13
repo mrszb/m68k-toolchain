@@ -444,7 +444,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
-# Compiler Explorer revision; update deliberately and retest (see README.md).
+# Compiler Explorer revision; update deliberately and retest (see docs/DEVELOPMENT.md).
 ARG CE_REVISION=e8a031ea54e279a3a62d966ba28354d33c8d750c
 WORKDIR /opt/compiler-explorer
 RUN git init -q \
