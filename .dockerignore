@@ -2,6 +2,8 @@
 # the optional test stage (docker build --target test) also needs tests/
 *
 !ct-ng-m68k-config.txt
+!patches/
+!patches/**
 !tests
 tests/build
 tests/musashi

@@ -1,8 +1,15 @@
 # syntax=docker/dockerfile:1
 #
-# m68k-elf cross toolchain for 64-bit Intel Linux (linux/amd64), multi-stage:
-# the toolchain is built in a large build stage and only the finished
-# toolchain is copied into a slim runtime image.
+# Bare-metal m68k-elf cross-toolchain for CPU32.
+# Host architecture: x86-64 Linux (linux/amd64).
+#
+# Multi-stage build:
+#   crosstool-ng - build dependencies and pinned crosstool-NG
+#   build        - build and install the cross-toolchain
+#   test         - optional CPU32, Newlib and C++23 regression tests
+#   runtime      - slim Debian image with the installed toolchain
+#
+# Only the finished toolchain is copied into the final runtime image.
 #
 #   docker build -t m68kcross .
 #   docker run -it --rm -v "$PWD":/src m68kcross
@@ -22,7 +29,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # same crosstool-NG as the native build (1.29.0.43_f2fa51d)
-ARG CT_NG_VERSION=f2fa51d
+ARG CT_NG_VERSION=f2fa51d9dbc47b5c1b8191af4eab003265c2812d
 RUN git clone https://github.com/crosstool-ng/crosstool-ng /tmp/crosstool-ng \
     && cd /tmp/crosstool-ng \
     && git checkout ${CT_NG_VERSION} \
@@ -46,7 +53,10 @@ FROM crosstool-ng AS build
 USER builder
 WORKDIR /home/builder/build
 
+# Shared native/Docker configuration and version-specific local patches.
+# crosstool-NG applies bundled patches followed by local patches.
 COPY --chown=builder:builder ct-ng-m68k-config.txt .config
+COPY --chown=builder:builder patches/ patches/
 
 # Docker specific settings on top of the shared config:
 # install to /home/x-tools/m68k-elf (same path as the old image), plain log output
@@ -65,8 +75,15 @@ RUN --mount=type=cache,target=/home/builder/src,uid=1000,gid=1000 \
 ########################################################################
 # optional self-test, not part of the image:
 #   docker build --target test .
-# CPU32 instruction check of libc.a, libm.a, libgcc.a and a newlib test
-# program run bare metal in the Musashi 680x0 emulator (see tests/)
+# Regression coverage:
+#   - CPU32 instruction checks of libc.a, libm.a and libgcc.a
+#   - Newlib runtime regression (60 checks)
+#   - C++23 std and std.compat module generation and compilation
+#   - CPU32 instruction checks of all regression executables
+#   - Bare-metal execution in the Musashi 68020 emulator
+#
+# Musashi emulates a 68020, not CPU32. The separate static instruction
+# checks detect unsupported instructions in the checked artifacts.
 FROM build AS test
 
 COPY --chown=builder:builder tests/ /home/builder/tests/

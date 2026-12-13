@@ -4,6 +4,10 @@ cd "$(dirname "$(realpath "$0")")" || exit 1
 CONFIGURE="n"
 CONFIG_FILE="ct-ng-m68k-config.txt"
 
+# Default to the same crosstool-NG revision as the Docker build.
+# Can be overridden through the environment.
+CT_NG_VERSION="${CT_NG_VERSION:-f2fa51d9dbc47b5c1b8191af4eab003265c2812d}"
+
 CROSSTOOL_BUILD_DIR=".crosstoolbuild"
 CROSSTOOL_DIR=$(realpath ".crosstool")
 CROSSCHAIN_BUILD_DIR=".crosschainbuild"
@@ -75,6 +79,7 @@ build_crosstool()
     git clone https://github.com/crosstool-ng/crosstool-ng ${CROSSTOOL_BUILD_DIR} || exit 1
 
     cd ${CROSSTOOL_BUILD_DIR} || exit 1
+    git checkout "$CT_NG_VERSION" || exit 1
     ./bootstrap || exit 1
     ./configure --prefix=${CROSSTOOL_DIR} || exit 1
 
@@ -90,6 +95,7 @@ build_cross()
     rm -rf ${CROSSCHAIN_BUILD_DIR}
     mkdir ${CROSSCHAIN_BUILD_DIR}
     cp ct-ng-m68k-config.txt ${CROSSCHAIN_BUILD_DIR}/.config
+    cp -a patches "${CROSSCHAIN_BUILD_DIR}/" || exit 1
     cd ${CROSSCHAIN_BUILD_DIR} || exit 1
 
     ${CROSSTOOL_DIR}/bin/ct-ng upgradeconfig || exit 1
