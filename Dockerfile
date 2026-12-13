@@ -465,6 +465,12 @@ RUN npm ci --no-audit --no-fund \
 # board support in M68K_BSP) and add node plus the built site. The node binary
 # links against the C and C++ runtime libraries of the same Debian release.
 FROM emulator AS explorer
+# CE runs file(1) on every linked program before executing it; the slim base
+# does not include it.
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends file \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=explorer-build /usr/local/bin/node /usr/local/bin/node
 COPY --from=explorer-build /opt/compiler-explorer /opt/compiler-explorer
 # m68k-ce-cc is installed under two names, m68k-ce-gcc and m68k-ce-g++: it
@@ -483,10 +489,12 @@ RUN v=$(m68k-elf-gcc -dumpfullversion) \
     && sed -i "s/@GCC_VERSION@/$v/" \
         /opt/compiler-explorer/etc/config/c.local.properties \
         /opt/compiler-explorer/etc/config/c++.local.properties
-# Run the site as an unprivileged user. CE writes its compilation cache under
-# out/ and temporary files under /tmp.
+# Run the site as an unprivileged user. CE writes its compilation cache and
+# short-link storage (localStorageFolder) under out/ and temporary files under
+# /tmp. The rest of the checkout stays root-owned and read-only to ce.
 RUN useradd --system --create-home ce \
     && mkdir -p /opt/compiler-explorer/out/compiler-cache \
+        /opt/compiler-explorer/out/storage \
     && chown -R ce /opt/compiler-explorer/out
 USER ce
 WORKDIR /opt/compiler-explorer
