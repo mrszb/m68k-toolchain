@@ -1,4 +1,5 @@
-# Shared toolchain inputs, emulator support and regression suite.
+# Shared toolchain inputs, emulator support, regression suite and the
+# Compiler Explorer configuration for the explorer image.
 *
 !ct-ng-m68k-config.txt
 !patches/
@@ -8,3 +9,5 @@ tests/build
 tests/musashi
 !tools/
 !tools/*.sh
+!explorer/
+!explorer/**

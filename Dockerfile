@@ -3,7 +3,7 @@
 # Bare-metal m68k-elf cross-toolchain for CPU32.
 # Host architecture: x86-64 Linux (linux/amd64).
 #
-# Build with --target runtime (default), emulator or test.
+# Build with --target runtime (default), emulator, test or explorer.
 # See README.md for tags and examples.
 
 # Build a Linux-hosted cross compiler for bare-metal Motorola CPU32 firmware.
@@ -30,9 +30,11 @@
 #     |                         COPY prefix      | COPY runner, checker,
 #     |                               |          | BSP and notices
 #     |                               v          v
-#     +-- FROM -----------------> toolchain --> emulator
-#                                     |
-#                                     +-------> runtime (default)
+#     +-- FROM -----------------> toolchain --> emulator --> explorer
+#                                     |                       ^
+#                                     +-------> runtime       | COPY node,
+#                                               (default)     | built site
+#   node:22-trixie-slim --> explorer-build -------------------+
 # Unlabelled edges between stages inherit the parent through FROM.
 # COPY edges bring selected files across without inheriting image settings.
 #
@@ -49,6 +51,7 @@
 #   docker build --target runtime -t m68k-toolchain:runtime .
 #   docker build --target emulator -t m68k-toolchain:emulator .
 #   docker build --target test -t m68k-toolchain:test .
+#   docker build --target explorer -t m68k-toolchain:explorer .
 #
 # runtime supplies the cross tools and make for a firmware project. Try a
 # compile and disassembly without needing a linker script or board libraries.
@@ -71,6 +74,9 @@
 # To read this global argument inside a RUN, redeclare ARG in that stage.
 # It does not become a container environment variable.
 ARG DEBIAN_RELEASE=trixie
+# Node.js major version for building and running Compiler Explorer (explorer
+# image only). The pinned CE revision states its minimum in .node-version.
+ARG NODE_VERSION=22
 
 ########################################################################
 # crosstool-NG
@@ -412,6 +418,85 @@ COPY --from=support /home/builder/tests/musashi/m68k.h /home/builder/tests/musas
 # single simulated RAM region. Check the ELF before losing section metadata
 # in the flat binary. sh -e stops the sequence on a failed check.
 #
+########################################################################
+# Compiler Explorer (godbolt.org's open-source site) for the CPU32 toolchain
+#
+# explorer = emulator + Node.js + a pinned Compiler Explorer build, configured
+# for C and C++ with this toolchain. In the browser you get the assembly view,
+# the object view (objdump) and execution in m68krun, which also warns when a
+# program contains instructions the CPU32 cannot execute. See README.md.
+#   docker build --target explorer -t m68k-toolchain:explorer .
+#   docker run --rm -p 127.0.0.1:10240:10240 m68k-toolchain:explorer
+#   open http://localhost:10240/
+# Publish the port on 127.0.0.1 only: this local instance runs without a
+# sandbox and compiles whatever is submitted, with any compiler options.
+#
+# Build stage: the official Node.js image supplies node and npm. Fetching one
+# commit by hash keeps the image reproducible and the download small.
+# CYPRESS_INSTALL_BINARY=0 skips Cypress, CE's browser-test tool, which would
+# otherwise download a large desktop application the server never uses.
+# npm ci installs the locked dependencies, webpack bundles the browser code,
+# ts-compile builds the server into out/dist, and the disassembler scripts are
+# copied as CE's own "make scripts" target does. npm prune then removes the
+# development-only packages.
+FROM node:${NODE_VERSION}-${DEBIAN_RELEASE}-slim AS explorer-build
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates git \
+    && rm -rf /var/lib/apt/lists/*
+# Compiler Explorer revision; update deliberately and retest (see README.md).
+ARG CE_REVISION=e8a031ea54e279a3a62d966ba28354d33c8d750c
+WORKDIR /opt/compiler-explorer
+RUN git init -q \
+    && git remote add origin https://github.com/compiler-explorer/compiler-explorer \
+    && git fetch -q --depth 1 origin ${CE_REVISION} \
+    && git checkout -q FETCH_HEAD \
+    && rm -rf .git
+ENV CYPRESS_INSTALL_BINARY=0
+RUN npm ci --no-audit --no-fund \
+    && npm run webpack \
+    && npm run ts-compile \
+    && mkdir -p out/dist/etc/scripts/disasms \
+    && cp -r etc/scripts/disasms/. out/dist/etc/scripts/disasms/ \
+    && npm prune --omit=dev --no-audit --no-fund \
+    && npm cache clean --force
+
+# Runtime stage: inherit the emulator image (toolchain, m68krun, cpu32_check.py,
+# board support in M68K_BSP) and add node plus the built site. The node binary
+# links against the C and C++ runtime libraries of the same Debian release.
+FROM emulator AS explorer
+COPY --from=explorer-build /usr/local/bin/node /usr/local/bin/node
+COPY --from=explorer-build /opt/compiler-explorer /opt/compiler-explorer
+# m68k-ce-cc is installed under two names, m68k-ce-gcc and m68k-ce-g++: it
+# passes compile-only runs through and adds startup code, system calls, linker
+# script and libraries when Compiler Explorer links. m68k-ce-run checks a
+# linked program for CPU32 compatibility and runs it in m68krun.
+COPY --chmod=755 explorer/m68k-ce-cc explorer/m68k-ce-run /usr/local/bin/
+RUN ln -s m68k-ce-cc /usr/local/bin/m68k-ce-gcc \
+    && ln -s m68k-ce-cc /usr/local/bin/m68k-ce-g++
+# Local configuration overrides CE's defaults: only this compiler for C and
+# C++. The compiler label takes its version from the installed GCC, so it
+# cannot go stale after a toolchain upgrade.
+COPY explorer/c.local.properties explorer/c++.local.properties \
+     explorer/compiler-explorer.local.properties /opt/compiler-explorer/etc/config/
+RUN v=$(m68k-elf-gcc -dumpfullversion) \
+    && sed -i "s/@GCC_VERSION@/$v/" \
+        /opt/compiler-explorer/etc/config/c.local.properties \
+        /opt/compiler-explorer/etc/config/c++.local.properties
+# Run the site as an unprivileged user. CE writes its compilation cache under
+# out/ and temporary files under /tmp.
+RUN useradd --system --create-home ce \
+    && mkdir -p /opt/compiler-explorer/out/compiler-cache \
+    && chown -R ce /opt/compiler-explorer/out
+USER ce
+WORKDIR /opt/compiler-explorer
+ENV NODE_ENV=production
+EXPOSE 10240
+# --language limits startup to C and C++; other languages' default compilers
+# are not installed here. Without --host, CE listens on all interfaces of the
+# container, which the port mapping above then restricts to the host.
+CMD ["node", "./out/dist/app.js", "--static", "./out/webpack/static", "--language", "c", "c++"]
+
 # Keep the lightweight image as the default for unqualified builds.
 # Docker selects the last stage unless --target names another one. This
 # last FROM deliberately branches from toolchain. BuildKit follows only

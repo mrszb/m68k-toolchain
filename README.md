@@ -362,6 +362,73 @@ by root. If so:
 sudo chown -R "$USER" ~/.docker/buildx
 ```
 
+## Compiler Explorer image
+
+The `explorer` image runs a local [Compiler Explorer](https://github.com/compiler-explorer/compiler-explorer)
+(the open-source site behind godbolt.org) with this toolchain, for C and C++. Type code in the
+browser and see the CPU32 assembly, the disassembled object code, and the program's output when
+it runs in the `m68krun` emulator.
+
+```
+docker build --target explorer -t m68k-toolchain:explorer .
+docker run --rm -p 127.0.0.1:10240:10240 m68k-toolchain:explorer
+```
+
+Then open <http://localhost:10240/>. Startup takes a few seconds.
+
+Publish the port on `127.0.0.1` as above. The instance has no sandbox: it compiles whatever is
+submitted, with any compiler options, and runs the result. That is fine on your own machine but
+not on a network others can reach.
+
+### What it shows
+
+| View | How it is produced |
+|---|---|
+| Assembly (default) | `m68k-elf-gcc -mcpu=cpu32 -S`, GCC's Motorola-style syntax |
+| Compile to binary object | `-c`, then `m68k-elf-objdump` (GNU objdump prints m68k in MIT syntax: `movel %sp@(4),%d0`) |
+| Execute the code | linked for the emulator board and run in `m68krun` |
+
+Compiler options typed in the browser are added after `-mcpu=cpu32`. The compiler is labelled
+with the installed GCC version.
+
+### Running programs
+
+When Compiler Explorer links a program (to execute it), `m68k-ce-gcc`/`m68k-ce-g++` add the
+emulator board support from `$M68K_BSP`: `crt0.o`, `syscalls.o`, `test.ld` (1 MiB RAM at 0) and
+`-lm -lc -lgcc` (plus `-lstdc++` for C++). `m68k-ce-run` then
+
+1. checks the program with `cpu32_check.py` and prints a warning on stderr if it contains
+   instructions the CPU32 cannot execute. The emulator is a 68020 and would run them anyway;
+   a real MC68332/MC68340 would trap. Try it with `-m68020` and a bit-field operation.
+2. converts it to a flat binary and runs it in `m68krun`.
+
+Output written with `printf`/`puts`/`write` appears as the program's output. There is no input
+(reads return end of file). The exit status is shown as usual; `m68krun` adds 124 for the cycle
+limit (200 million cycles, about 12 s of a real 16.78 MHz MC68340) and 125 for a CPU exception.
+
+The newlib limitations apply here as well: `printf` has no `%f`, `%lld` or `%zu`
+(see [Known limitations](#known-limitations)), and C++ exceptions are not set up in the
+emulator's linker script, so use `-fno-exceptions` for code that would throw.
+
+### Files
+
+| File | Purpose |
+|---|---|
+| `explorer/m68k-ce-cc` | compiler wrapper, installed as `m68k-ce-gcc` and `m68k-ce-g++` |
+| `explorer/m68k-ce-run` | execution wrapper: CPU32 check, `objcopy`, `m68krun` |
+| `explorer/c.local.properties`, `explorer/c++.local.properties` | the compilers Compiler Explorer offers |
+| `explorer/compiler-explorer.local.properties` | site settings |
+
+Compiler Explorer starts execution wrappers with a minimal environment, so `m68k-ce-run` sets
+its own `PATH`.
+
+### Updating Compiler Explorer
+
+The image pins Compiler Explorer to one commit (`CE_REVISION` in the Dockerfile) and builds it
+with the Node.js major version in `NODE_VERSION`. To update, choose a new commit, check that its
+`.node-version` is satisfied by `NODE_VERSION`, rebuild the image, and check the three views and
+execution again, including the CPU32 warning.
+
 ## C++23 standard library modules
 
 The toolchain supports the C++23 standard library named modules:
