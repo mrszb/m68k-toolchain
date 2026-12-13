@@ -1,0 +1,51 @@
+#!/bin/sh
+# m68k-ce-cc - compiler driver used by Compiler Explorer for the CPU32 toolchain
+#
+# Compiler Explorer calls the compiler in three ways, with the same options:
+#   assembly view   ... -S ...   compile only         -> passed through unchanged
+#   object view     ... -c ...   compile and assemble -> passed through unchanged
+#   execute / link  (neither)    full link            -> this script appends the
+#                   bare-metal startup code, system calls, linker script and libraries
+# Information queries (--version, -dumpversion, --help=..., -print-...) also pass
+# through unchanged.
+#
+# Installed twice: as m68k-ce-gcc (C) and m68k-ce-g++ (C++); the name picks the
+# driver. The link uses the emulator board support package in $M68K_BSP, so the
+# result runs in m68krun (see m68k-ce-run), not on real hardware.
+#
+# Environment (all optional):
+#   M68K_PREFIX   toolchain prefix          default /home/x-tools/m68k-elf
+#   M68K_BSP      board support directory   default /opt/m68k/emulator
+#   M68K_CE_LIBS  libraries for the link    default -lm -lc -lgcc (+ -lstdc++ for C++)
+
+prefix=${M68K_PREFIX:-/home/x-tools/m68k-elf}
+bsp=${M68K_BSP:-/opt/m68k/emulator}
+
+case "$(basename "$0")" in
+    *++*) driver=$prefix/bin/m68k-elf-g++; libs="-lstdc++ -lm -lc -lgcc" ;;
+    *)    driver=$prefix/bin/m68k-elf-gcc; libs="-lm -lc -lgcc" ;;
+esac
+libs=${M68K_CE_LIBS:-$libs}
+
+link=yes
+[ $# -eq 0 ] && link=no
+for arg in "$@"; do
+    case "$arg" in
+        -S|-c|-E|-M|-MM|-fsyntax-only|-v|-Q|--version|--target-help|--help*|\
+        -dumpversion|-dumpfullversion|-dumpmachine|-dumpspecs|-print-*|--print-*)
+            link=no ;;
+    esac
+done
+
+if [ "$link" = no ]; then
+    exec "$driver" "$@"
+fi
+
+# Link: libraries after the user's objects; the linker script places the
+# vector table at address 0 whatever the order of crt0.o on the command line.
+# $libs is deliberately unquoted: it is a list of separate arguments.
+# shellcheck disable=SC2086
+exec "$driver" "$@" \
+    -nostdlib -T "$bsp/test.ld" -Wl,--gc-sections -Wl,--no-warn-rwx-segments \
+    "$bsp/crt0.o" "$bsp/syscalls.o" \
+    -Wl,--start-group $libs -Wl,--end-group

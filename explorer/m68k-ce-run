@@ -1,0 +1,48 @@
+#!/bin/sh
+# m68k-ce-run - Compiler Explorer execution wrapper for the CPU32 toolchain
+#
+# usage: m68k-ce-run program.elf [args...]   (program arguments are ignored:
+#        the bare-metal programs here start with argc = 0)
+#
+# 1. checks the program for instructions a CPU32 cannot execute and, if it finds
+#    any, warns on stderr: the emulator runs as a 68020 and would execute them
+#    without complaint, while a real MC68332/MC68340 would trap
+# 2. converts the ELF to a flat binary loaded at address 0
+# 3. runs it in m68krun; the program's console output appears as stdout,
+#    and its exit status (or 124 cycle limit, 125 CPU exception) is returned
+#
+# Environment (all optional):
+#   M68K_PREFIX         toolchain prefix          default /home/x-tools/m68k-elf
+#   M68K_CE_MAX_CYCLES  emulator cycle budget     default 200000000
+
+prefix=${M68K_PREFIX:-/home/x-tools/m68k-elf}
+max_cycles=${M68K_CE_MAX_CYCLES:-200000000}
+
+# Compiler Explorer starts execution wrappers with a minimal environment,
+# so set PATH for the tools used here (and python3 for cpu32_check.py).
+PATH=/usr/local/bin:/usr/bin:/bin:$prefix/bin
+export PATH
+
+if [ $# -lt 1 ]; then
+    echo "usage: m68k-ce-run program.elf" >&2
+    exit 126
+fi
+elf=$1
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+if ! cpu32_check.py --objdump "$prefix/bin/m68k-elf-objdump" "$elf" > "$tmp/check.txt" 2>&1; then
+    {
+        echo "WARNING: this program contains instructions the CPU32 cannot execute."
+        echo "It may run here (the emulator is a 68020) but would trap on real hardware:"
+        cat "$tmp/check.txt"
+        echo
+    } >&2
+fi
+
+if ! "$prefix/bin/m68k-elf-objcopy" -O binary "$elf" "$tmp/program.bin"; then
+    exit 126
+fi
+
+m68krun --max-cycles "$max_cycles" "$tmp/program.bin"
