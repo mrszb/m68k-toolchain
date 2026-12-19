@@ -86,7 +86,8 @@ structure layouts are in [docs/ABI.md](docs/ABI.md).
 The script:
 
 - installs the build dependencies with `apt-get` or `dnf`
-  (uses `sudo` only for missing packages)
+  (uses `sudo` only for missing packages; on Fedora the check is
+  `rpm -q --whatprovides`, so `wget` provided by `wget2-wget` counts)
 - clones and builds
   [crosstool-NG](https://github.com/crosstool-ng/crosstool-ng)
   at the pinned revision into `.crosstool/`
@@ -137,6 +138,20 @@ omitted is explained in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#naming-interna
   Use `chmod -R u+w` before deleting an old installation by hand.
 - Create `~/src` to cache downloaded source tarballs between
   native builds.
+- Host tools (GMP, MPFR, MPC, ISL, zlib, and the host side of
+  binutils and GCC) are compiled with `-std=gnu17`
+  (`CT_EXTRA_CFLAGS_FOR_BUILD` / `CT_EXTRA_CFLAGS_FOR_HOST`).
+  GCC 15 and newer default to C23, and GMP 6.2.1's `configure`
+  then fails with "could not find a working compiler" (its test
+  programs call a `()` function with arguments). The flag has no
+  effect on code built for the m68k target, and is harmless on
+  GCC 14 (Debian trixie, the Docker image).
+- Where `wget` is GNU Wget2 (Fedora 40 and newer), the script
+  switches crosstool-NG's download agent to curl in
+  `.crosschainbuild/.config`: Wget2 rejects `--passive-ftp` from
+  `CT_DOWNLOAD_WGET_OPTIONS`, so every download fails at once.
+  Hosts with GNU Wget 1.x (Debian, Ubuntu, the Docker image) keep
+  using wget.
 
 A measured clean native build on a Ryzen 9 5900X under WSL
 took approximately 16 minutes, using 25 parallel make jobs
