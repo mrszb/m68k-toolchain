@@ -35,7 +35,11 @@ need_package()
         PKG_OK=$(dpkg-query -W --showformat='${Status}\n' $REQUIRED_PKG|grep "install ok installed")
 
     elif [ "$PKG_MANAGER" = "dnf" ]; then
-        PKG_OK=$(dnf list installed "$REQUIRED_PKG" | grep "$REQUIRED_PKG")
+        # rpm -q only looks at installed packages, unlike "dnf list", which
+        # also prints available ones (and dnf5 reads "installed" as a package
+        # name). --whatprovides accepts virtual names, e.g. wget is provided
+        # by wget2-wget on current Fedora.
+        PKG_OK=$(rpm -q --whatprovides "$REQUIRED_PKG" 2>/dev/null | grep -v '^no package')
     fi 
 
     echo Checking for $REQUIRED_PKG: $PKG_OK
@@ -54,7 +58,7 @@ prepare()
     apt_libs=("libncurses-dev" "python3-dev")
     dnf_libs=("ncurses-devel" "python3-devel")
     apt_packages=("gcc" "g++" "xz-utils" "libtool-bin")
-    dnf_packages=("gcc" "gcc-c++" "xz" "libtool")
+    dnf_packages=("gcc" "gcc-c++" "xz" "libtool" "curl")
 
     PKG_MANAGER=$(get_packager_used)
     if [ "$PKG_MANAGER" = "dnf" ]; then
@@ -97,6 +101,15 @@ build_cross()
     cp ct-ng-m68k-config.txt ${CROSSCHAIN_BUILD_DIR}/.config
     cp -a patches "${CROSSCHAIN_BUILD_DIR}/" || exit 1
     cd ${CROSSCHAIN_BUILD_DIR} || exit 1
+
+    # Fedora 40+ ships wget2 as wget. It rejects --passive-ftp from
+    # CT_DOWNLOAD_WGET_OPTIONS, so every download fails at once. Use curl
+    # there; upgradeconfig below fills in CT_DOWNLOAD_CURL_OPTIONS.
+    if wget --version 2>/dev/null | head -n1 | grep -q 'Wget2'; then
+        echo "wget is wget2: downloading with curl"
+        sed -i -e 's/^CT_DOWNLOAD_AGENT_WGET=y$/# CT_DOWNLOAD_AGENT_WGET is not set/' \
+               -e 's/^# CT_DOWNLOAD_AGENT_CURL is not set$/CT_DOWNLOAD_AGENT_CURL=y/' .config
+    fi
 
     ${CROSSTOOL_DIR}/bin/ct-ng upgradeconfig || exit 1
 
